@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Mesa de Estudio</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.ts"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./logo.svg" alt="" width="34" height="34">
+      <div>
+        <h1>Mesa de Estudio</h1>
+        <span class="tagline">Entrenador de Texas Hold'em No-Limit</span>
+      </div>
+    </div>
+    <nav class="top-actions" aria-label="Acciones generales">
+      <label class="scenario-pick">
+        <span class="sr-only">Escenario precargado</span>
+        <select id="scenario" title="Cargar un escenario precargado (Ctrl+E carga el ejemplo)">
+          <option value="">Escenarios…</option>
+        </select>
+      </label>
+      <button id="newHand" class="btn" title="Nueva mano (Ctrl+N)"><span aria-hidden="true">＋</span> Nueva mano</button>
+      <button id="openHistory" class="btn" title="Historial (Ctrl+H)"><span aria-hidden="true">🕘</span> Historial</button>
+      <button id="openHelp" class="btn btn-icon" title="Ayuda y atajos (F1)" aria-label="Ayuda y atajos de teclado">?</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="col-left" aria-label="Mesa y datos de la mano">
+      <div class="panel">
+        <div class="felt">
+          <div class="zone">
+            <div class="zone-head"><h2>Tus cartas</h2></div>
+            <div class="slots" id="heroSlots"></div>
+          </div>
+          <div class="zone">
+            <div class="zone-head">
+              <h2>Comunitarias</h2>
+              <span class="stage" id="stageBadge" aria-live="polite">Preflop</span>
+            </div>
+            <div class="board-groups">
+              <div class="group"><span class="group-label">Flop</span><div class="slots" id="flopSlots"></div></div>
+              <div class="group"><span class="group-label">Turn</span><div class="slots" id="turnSlots"></div></div>
+              <div class="group"><span class="group-label">River</span><div class="slots" id="riverSlots"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="picker-head">
+          <p id="pickTarget" class="pick-target" aria-live="polite"></p>
+          <div class="picker-tools">
+            <span id="keyBuffer" class="key-buffer" aria-live="polite"></span>
+            <button id="removeCard" class="btn btn-small" title="Quitar la carta seleccionada (Supr)">Quitar carta</button>
+            <button id="clearBoard" class="btn btn-small">Vaciar mesa</button>
+          </div>
+        </div>
+        <div id="deck" class="deck" role="group" aria-label="Selector de 52 cartas"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Situación</h2>
+        <fieldset class="segmented" id="facingGroup">
+          <legend>¿Qué te toca?</legend>
+          <label><input type="radio" name="facing" value="check" checked><span><b aria-hidden="true">✓</b> Puedo pasar</span></label>
+          <label><input type="radio" name="facing" value="bet"><span><b aria-hidden="true">↑</b> Enfrento una apuesta</span></label>
+          <label><input type="radio" name="facing" value="allin"><span><b aria-hidden="true">⚑</b> Enfrento un all-in</span></label>
+        </fieldset>
+        <div class="fields">
+          <label>Rivales en la mano<select id="rivals"></select></label>
+          <label>Tu posición<select id="position"></select></label>
+          <label>Bote actual<span class="hint">incluye las apuestas de esta ronda</span><input id="pot" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label id="toCallField">Te falta pagar<span class="hint">para igualar</span><input id="toCall" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Tu stack<span class="hint">fichas que te quedan</span><input id="stack" type="number" min="0" step="any" placeholder="sin dato" inputmode="decimal"></label>
+          <label>Apuesta mínima<span class="hint">normalmente la ciega grande</span><input id="bigBlind" type="number" min="0" step="any" placeholder="sin dato" inputmode="decimal"></label>
+        </div>
+        <details id="extraData" class="extra">
+          <summary>Datos extra de la ronda</summary>
+          <div class="fields">
+            <label>Ya pusiste en esta ronda<span class="hint">p. ej. tu ciega preflop</span><input id="committed" type="number" min="0" step="any"></label>
+            <label data-show="bet allin">Última subida<span class="hint">incremento; vacío = se estima</span><input id="lastRaise" type="number" min="0" step="any" placeholder="estimar"></label>
+            <label data-show="bet allin">Jugadores que actúan después de vos<span class="hint">0 = igualar cierra la ronda</span><select id="playersBehind"></select></label>
+            <label data-show="allin-short">Rivales que pusieron la apuesta completa<span class="hint">solo si igualás all-in por menos</span><select id="fullBetPlayers"></select></label>
+          </div>
+          <label class="check" data-show="bet allin"><input type="checkbox" id="sidePots"> Hay botes secundarios con distintos rivales (otro rival quedó all-in por menos)</label>
+          <label class="check" data-show="bet allin"><input type="checkbox" id="notReopened"> El all-in no completa una subida y ya actuaste: la acción no se reabre</label>
+        </details>
+
+        <div class="range-block">
+          <fieldset class="segmented compact" id="rangeGroup">
+            <legend>Rango rival (supuesto)</legend>
+            <label><input type="radio" name="range" value="random" checked><span>Aleatorio</span></label>
+            <label><input type="radio" name="range" value="medium"><span>Intermedio</span></label>
+            <label><input type="radio" name="range" value="strong"><span>Fuerte</span></label>
+            <label><input type="radio" name="range" value="custom"><span>Personalizado</span></label>
+          </fieldset>
+          <label class="range-text">Manos incluidas<input id="rangeNotation" type="text" spellcheck="false" autocomplete="off"></label>
+          <p id="rangeInfo" class="hint"></p>
+        </div>
+        <div id="formErrors" class="form-errors" role="alert"></div>
+      </div>
+    </section>
+
+    <aside class="col-right" aria-label="Decisión">
+      <div class="panel decision-panel">
+        <fieldset class="segmented strategy" id="strategyGroup">
+          <legend>Estrategia</legend>
+        </fieldset>
+        <p id="strategyInfo" class="hint"></p>
+        <div class="analyze-row">
+          <label class="precision">Precisión
+            <select id="precision">
+              <option value="rapida">Rápida</option>
+              <option value="normal">Normal</option>
+              <option value="precisa">Precisa</option>
+            </select>
+          </label>
+          <button id="analyze" class="btn btn-primary">Analizar mano <kbd>Ctrl</kbd><kbd>Enter</kbd></button>
+        </div>
+        <div id="result" class="result" aria-live="polite"></div>
+        <button id="compare" class="btn btn-wide" disabled title="Comparar estrategias (Ctrl+K)">Comparar estrategias</button>
+        <div id="compareOut"></div>
+      </div>
+      <p class="disclaimer">Herramienta de estudio. La equidad supone que todos llegan al showdown, sin comisión del casino. Los rangos son supuestos editables.</p>
+    </aside>
+  </main>
+
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <div class="dialog-head">
+      <h2 id="historyTitle">Historial de manos</h2>
+      <button class="btn btn-icon" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <div class="dialog-tools">
+      <button id="exportHistory" class="btn">Exportar JSON</button>
+      <button id="importHistory" class="btn">Importar JSON</button>
+      <button id="clearHistory" class="btn btn-danger">Borrar historial</button>
+    </div>
+    <p id="historyStatus" class="hint" aria-live="polite"></p>
+    <div id="historyList" class="history-list"></div>
+  </dialog>
+
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <div class="dialog-head">
+      <h2 id="helpTitle">Cómo se usa</h2>
+      <button class="btn btn-icon" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <ol class="steps">
+      <li>Elegí tus dos cartas y las comunitarias en el selector (tocá un casillero para reemplazar una carta).</li>
+      <li>Indicá rivales, posición, bote y cuánto te falta pagar.</li>
+      <li>Elegí si podés pasar, si enfrentás una apuesta o un all-in.</li>
+      <li>Elegí una estrategia y tocá <b>Analizar mano</b>.</li>
+    </ol>
+    <h3>Atajos de teclado</h3>
+    <table class="shortcuts">
+      <tr><td><kbd>A</kbd> <kbd>K</kbd> <kbd>Q</kbd> <kbd>J</kbd> <kbd>T</kbd>/<kbd>0</kbd> <kbd>2</kbd>–<kbd>9</kbd> y luego <kbd>P</kbd> <kbd>C</kbd> <kbd>D</kbd> <kbd>T</kbd></td><td>Cargar carta: rango y palo (picas, corazones, diamantes, tréboles). Ej.: <kbd>A</kbd><kbd>P</kbd> = A♠</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Cambiar el casillero seleccionado</td></tr>
+      <tr><td><kbd>Supr</kbd> / <kbd>Retroceso</kbd></td><td>Quitar la carta seleccionada</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Analizar mano</td></tr>
+      <tr><td><kbd>Alt</kbd>+<kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd></td><td>Estrategia Conservadora / Equilibrada / Agresiva</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Comparar estrategias</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Nueva mano</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Cargar el ejemplo interactivo</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>H</kbd></td><td>Historial</td></tr>
+      <tr><td><kbd>F1</kbd></td><td>Esta ayuda</td></tr>
+    </table>
+    <p class="hint" id="appInfo"></p>
+  </dialog>
+</body>
+</html>

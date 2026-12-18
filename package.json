@@ -1,0 +1,94 @@
+{
+  "name": "mesa-de-estudio",
+  "productName": "Mesa de Estudio",
+  "version": "1.0.0",
+  "description": "Entrenador de Texas Hold'em No-Limit para estudiar decisiones con equidad, precio de igualar y perfiles de estrategia.",
+  "author": "Mesa de Estudio",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "dist/main/main/main.js",
+  "scripts": {
+    "dev": "npm run build && node scripts/electron.cjs .",
+    "build:renderer": "vite build",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build": "npm run build:renderer && npm run build:main",
+    "start": "node scripts/electron.cjs .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "icon": "node scripts/electron.cjs scripts/build-icon.cjs && node scripts/electron.cjs scripts/build-sidebar.cjs",
+    "dist": "npm run build && electron-builder --win nsis portable --x64",
+    "dist:setup": "npm run build && electron-builder --win nsis --x64",
+    "dist:portable": "npm run build && electron-builder --win portable --x64",
+    "test:all": "npm run typecheck && npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65",
+    "@types/node": "^22.20.5",
+    "electron": "^45.3.4",
+    "electron-builder": "^26.18.0",
+    "typescript": "5.9",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "build": {
+    "appId": "ar.mesadeestudio.app",
+    "productName": "Mesa de Estudio",
+    "copyright": "Mesa de Estudio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mesa de Estudio",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "uninstallDisplayName": "Mesa de Estudio",
+      "artifactName": "MesaDeEstudio-Setup.${ext}",
+      "language": "3082",
+      "include": "build/installer.nsh",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp"
+    },
+    "portable": {
+      "artifactName": "MesaDeEstudio-Portable.${ext}"
+    }
+  }
+}
